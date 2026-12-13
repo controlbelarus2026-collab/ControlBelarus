@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Вход — СтопКонтроль{% endblock %}
+{% block content %}
+<main class="auth">
+  <div class="logo"><svg class="ic"><use href="#i-alert"/></svg></div>
+  <h1>СтопКонтроль</h1>
+  <p class="lead">Отмечайте контроль на остановках и узнавайте о нём от других пассажиров.</p>
+  <button type="button" id="telegramLogin" class="btn primary block">Продолжить через Telegram</button>
+  <p id="authMessage" class="note" role="status">Откройте эту страницу внутри Telegram, чтобы войти.</p>
+  <p class="note">При первом входе профиль создаётся автоматически. Повторный вход откроет тот же профиль.</p>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+(function () {
+  const button = document.getElementById('telegramLogin');
+  const message = document.getElementById('authMessage');
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+  button.addEventListener('click', async function () {
+    if (!tg || !tg.initData) {
+      message.textContent = 'Не удалось получить данные Telegram. Откройте мини-приложение через кнопку бота.';
+      return;
+    }
+    button.disabled = true;
+    message.textContent = 'Проверяем аккаунт Telegram…';
+    try {
+      const response = await fetch('{{ url_for("telegram_auth") }}', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({initData: tg.initData})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Не удалось войти.');
+      window.location.replace(result.next || '/');
+    } catch (error) {
+      message.textContent = error.message || 'Ошибка соединения. Попробуйте ещё раз.';
+      button.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}
